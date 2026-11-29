@@ -1,0 +1,64 @@
+"""Command line entry point."""
+
+import argparse
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from .detect import find_document
+from .geometry import warp
+
+OUTPUT_TYPES = {".jpg", ".jpeg", ".png"}
+
+
+def read_image(path):
+    # np.fromfile + imdecode, because cv2.imread fails on non-ASCII Windows paths.
+    data = np.fromfile(path, dtype=np.uint8)
+    image = cv2.imdecode(data, cv2.IMREAD_COLOR) if data.size else None
+    if image is None:
+        raise ValueError(f"not a readable image: {path}")
+    return image
+
+
+def write_image(path, image):
+    ok, encoded = cv2.imencode(path.suffix.lower(), image)
+    if not ok:
+        raise ValueError(f"could not encode: {path}")
+    path.write_bytes(encoded.tobytes())
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="flatscan", description="Turn a photo of a document into a flat scan."
+    )
+    parser.add_argument("input", type=Path, help="photo of the document")
+    parser.add_argument("-o", "--output", type=Path, help="default: <input>_scan.png")
+    parser.add_argument("-f", "--force", action="store_true", help="overwrite the output file")
+    args = parser.parse_args(argv)
+    output = args.output or args.input.with_name(f"{args.input.stem}_scan.png")
+
+    try:
+        if output.suffix.lower() not in OUTPUT_TYPES:
+            raise ValueError(f"output must end in .png or .jpg: {output}")
+        image = read_image(args.input)
+        if output.exists() and output.samefile(args.input):
+            raise ValueError("refusing to overwrite the input photo")
+        if output.exists() and not args.force:
+            raise ValueError(f"{output} exists, use --force to overwrite")
+        corners = find_document(image)
+        if corners is None:
+            raise ValueError("no document found; use a darker background and show all 4 corners")
+        page = warp(image, corners)
+        write_image(output, page)
+    except (OSError, ValueError) as error:
+        print(f"flatscan: {error}", file=sys.stderr)
+        return 1
+
+    print(f"saved {output} ({page.shape[1]}x{page.shape[0]})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
