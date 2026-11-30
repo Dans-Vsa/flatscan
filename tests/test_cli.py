@@ -36,3 +36,10 @@ def test_reports_errors_without_a_traceback(tmp_path, capsys):
         assert main([str(source)]) == 1
     assert main([str(blank), "-o", str(tmp_path / "x.gif")]) == 1
     assert "Traceback" not in capsys.readouterr().err
+
+
+def test_filter_option_changes_the_output(tmp_path):
+    source, output = tmp_path / "a.png", tmp_path / "bw.png"
+    write_image(source, photo())
+    assert main([str(source), "-o", str(output), "--filter", "bw"]) == 0
+    assert set(np.unique(read_image(output))) <= {0, 255}

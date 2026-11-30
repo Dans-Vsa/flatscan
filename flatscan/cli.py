@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 
 from .detect import find_document
+from .filters import FILTERS, apply_filter
 from .geometry import warp
 
 OUTPUT_TYPES = {".jpg", ".jpeg", ".png"}
@@ -36,6 +37,9 @@ def main(argv=None):
     parser.add_argument("input", type=Path, help="photo of the document")
     parser.add_argument("-o", "--output", type=Path, help="default: <input>_scan.png")
     parser.add_argument("-f", "--force", action="store_true", help="overwrite the output file")
+    parser.add_argument(
+        "--filter", choices=FILTERS, default="color", help="scan look (default: color)"
+    )
     args = parser.parse_args(argv)
     output = args.output or args.input.with_name(f"{args.input.stem}_scan.png")
 
@@ -50,7 +54,7 @@ def main(argv=None):
         corners = find_document(image)
         if corners is None:
             raise ValueError("no document found; use a darker background and show all 4 corners")
-        page = warp(image, corners)
+        page = apply_filter(warp(image, corners), args.filter)
         write_image(output, page)
     except (OSError, ValueError) as error:
         print(f"flatscan: {error}", file=sys.stderr)
