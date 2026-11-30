@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from flatscan.cli import main, read_image, write_image
 from synthetic import photo
@@ -43,3 +44,18 @@ def test_filter_option_changes_the_output(tmp_path):
     write_image(source, photo())
     assert main([str(source), "-o", str(output), "--filter", "bw"]) == 0
     assert set(np.unique(read_image(output))) <= {0, 255}
+
+
+def test_manual_corners_work_when_detection_cannot(tmp_path):
+    source, output = tmp_path / "blank.png", tmp_path / "out.png"
+    write_image(source, np.zeros((300, 400, 3), np.uint8))
+    corners = ["10,10", "210,10", "210,110", "10,110"]
+    assert main([str(source), "-o", str(output), "--corners", *corners]) == 0
+    assert read_image(output).shape[:2] == (100, 200)
+
+
+@pytest.mark.parametrize("bad", ["10", "10,20,30", "a,b"])
+def test_malformed_corner_is_a_usage_error(bad):
+    with pytest.raises(SystemExit) as exit_info:
+        main(["a.png", "--corners", bad, "1,1", "2,2", "3,3"])
+    assert exit_info.value.code == 2

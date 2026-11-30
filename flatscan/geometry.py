@@ -15,6 +15,21 @@ def order_corners(points):
     return np.roll(pts, -int(np.argmin(pts.sum(axis=1))), axis=0)
 
 
+def check_corners(points, shape):
+    """Order hand-picked corners, rejecting any that cannot outline a page in `shape`."""
+    quad = order_corners(points)
+    height, width = shape[:2]
+    if not np.all((quad >= 0) & (quad <= (width, height))):
+        raise ValueError(f"corners must be inside the {width}x{height} photo")
+    # Convex with four real corners: every turn bends the same (clockwise) way.
+    edges = np.roll(quad, -1, axis=0) - quad
+    following = np.roll(edges, -1, axis=0)
+    turns = edges[:, 0] * following[:, 1] - edges[:, 1] * following[:, 0]
+    if not np.all(turns > 0):
+        raise ValueError("corners must be 4 distinct points forming a convex shape")
+    return quad
+
+
 def warp(image, corners):
     """Map the quadrilateral given by `corners` onto an upright rectangle."""
     quad = order_corners(corners)

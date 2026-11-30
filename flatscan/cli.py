@@ -9,7 +9,7 @@ import numpy as np
 
 from .detect import find_document
 from .filters import FILTERS, apply_filter
-from .geometry import warp
+from .geometry import check_corners, warp
 
 OUTPUT_TYPES = {".jpg", ".jpeg", ".png"}
 
@@ -30,6 +30,14 @@ def write_image(path, image):
     path.write_bytes(encoded.tobytes())
 
 
+def parse_point(text):
+    try:
+        x, y = (float(part) for part in text.split(","))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected X,Y but got {text!r}") from None
+    return x, y
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="flatscan", description="Turn a photo of a document into a flat scan."
@@ -39,6 +47,13 @@ def main(argv=None):
     parser.add_argument("-f", "--force", action="store_true", help="overwrite the output file")
     parser.add_argument(
         "--filter", choices=FILTERS, default="color", help="scan look (default: color)"
+    )
+    parser.add_argument(
+        "--corners",
+        nargs=4,
+        type=parse_point,
+        metavar="X,Y",
+        help="page corners in photo pixels, any order; skips detection",
     )
     args = parser.parse_args(argv)
     output = args.output or args.input.with_name(f"{args.input.stem}_scan.png")
@@ -51,9 +66,14 @@ def main(argv=None):
             raise ValueError("refusing to overwrite the input photo")
         if output.exists() and not args.force:
             raise ValueError(f"{output} exists, use --force to overwrite")
-        corners = find_document(image)
+        if args.corners:
+            corners = check_corners(args.corners, image.shape)
+        else:
+            corners = find_document(image)
         if corners is None:
-            raise ValueError("no document found; use a darker background and show all 4 corners")
+            raise ValueError(
+                "no document found; use a darker background and show all 4 corners, or --corners"
+            )
         page = apply_filter(warp(image, corners), args.filter)
         write_image(output, page)
     except (OSError, ValueError) as error:
