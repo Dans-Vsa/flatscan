@@ -59,3 +59,23 @@ def test_malformed_corner_is_a_usage_error(bad):
     with pytest.raises(SystemExit) as exit_info:
         main(["a.png", "--corners", bad, "1,1", "2,2", "3,3"])
     assert exit_info.value.code == 2
+
+
+def test_preview_shows_the_outline_without_touching_the_input(tmp_path):
+    source, preview = tmp_path / "a.png", tmp_path / "preview.png"
+    write_image(source, photo())
+    assert main([str(source), "--preview", str(preview)]) == 0
+    drawn = read_image(preview)
+    assert drawn.shape == photo().shape and np.any(drawn != photo())
+    np.testing.assert_array_equal(read_image(source), photo())
+
+
+def test_preview_follows_the_overwrite_rules(tmp_path):
+    source, output, taken = tmp_path / "a.png", tmp_path / "out.png", tmp_path / "taken.png"
+    write_image(source, photo())
+    taken.write_bytes(b"keep me")
+    for preview in (source, taken, output):
+        assert main([str(source), "-o", str(output), "--preview", str(preview)]) == 1
+    assert taken.read_bytes() == b"keep me"
+    assert not output.exists()
+    assert main([str(source), "-o", str(output), "--preview", str(source), "--force"]) == 1

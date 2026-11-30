@@ -30,6 +30,22 @@ def check_corners(points, shape):
     return quad
 
 
+def draw_outline(image, corners):
+    """Return a copy of `image` with the page outline and numbered corners drawn on it."""
+    preview = image.copy()
+    quad = order_corners(corners).astype(np.int32)
+    size = max(1, round(max(image.shape[:2]) / 600))
+    cv2.polylines(preview, [quad], True, (0, 200, 0), 2 * size)
+    for number, (x, y) in enumerate(quad.tolist(), start=1):
+        cv2.circle(preview, (x, y), 5 * size, (0, 0, 255), -1)
+        # Offset the label towards the centre so it stays on the photo.
+        dx, dy = np.sign(quad.mean(axis=0) - (x, y)).astype(int).tolist()
+        spot = (x + dx * 20 * size - 6 * size, y + dy * 20 * size + 6 * size)
+        cv2.putText(preview, str(number), spot, cv2.FONT_HERSHEY_SIMPLEX, 0.7 * size,
+                    (0, 0, 255), 2 * size)
+    return preview
+
+
 def warp(image, corners):
     """Map the quadrilateral given by `corners` onto an upright rectangle."""
     quad = order_corners(corners)

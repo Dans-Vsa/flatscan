@@ -9,7 +9,7 @@ import numpy as np
 
 from .detect import find_document
 from .filters import FILTERS, apply_filter
-from .geometry import check_corners, warp
+from .geometry import check_corners, draw_outline, warp
 
 OUTPUT_TYPES = {".jpg", ".jpeg", ".png"}
 
@@ -38,6 +38,16 @@ def parse_point(text):
     return x, y
 
 
+def check_target(path, source, force):
+    """Refuse output paths that are the wrong type or would destroy a file."""
+    if path.suffix.lower() not in OUTPUT_TYPES:
+        raise ValueError(f"output must end in .png or .jpg: {path}")
+    if path.exists() and path.samefile(source):
+        raise ValueError("refusing to overwrite the input photo")
+    if path.exists() and not force:
+        raise ValueError(f"{path} exists, use --force to overwrite")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="flatscan", description="Turn a photo of a document into a flat scan."
@@ -55,17 +65,19 @@ def main(argv=None):
         metavar="X,Y",
         help="page corners in photo pixels, any order; skips detection",
     )
+    parser.add_argument(
+        "--preview", type=Path, help="also save the photo with the page outline drawn on it"
+    )
     args = parser.parse_args(argv)
     output = args.output or args.input.with_name(f"{args.input.stem}_scan.png")
 
     try:
-        if output.suffix.lower() not in OUTPUT_TYPES:
-            raise ValueError(f"output must end in .png or .jpg: {output}")
         image = read_image(args.input)
-        if output.exists() and output.samefile(args.input):
-            raise ValueError("refusing to overwrite the input photo")
-        if output.exists() and not args.force:
-            raise ValueError(f"{output} exists, use --force to overwrite")
+        check_target(output, args.input, args.force)
+        if args.preview:
+            check_target(args.preview, args.input, args.force)
+            if args.preview.resolve() == output.resolve():
+                raise ValueError("--preview and the scan need different files")
         if args.corners:
             corners = check_corners(args.corners, image.shape)
         else:
@@ -76,10 +88,14 @@ def main(argv=None):
             )
         page = apply_filter(warp(image, corners), args.filter)
         write_image(output, page)
+        if args.preview:
+            write_image(args.preview, draw_outline(image, corners))
     except (OSError, ValueError) as error:
         print(f"flatscan: {error}", file=sys.stderr)
         return 1
 
+    if args.preview:
+        print(f"saved preview {args.preview}")
     print(f"saved {output} ({page.shape[1]}x{page.shape[0]})")
     return 0
 
