@@ -7,8 +7,8 @@ Turn a phone photo of a document into a flat, top-down scan, entirely offline. B
 - [x] Automatic page detection (edge detection with a threshold fallback)
 - [x] Perspective correction to an upright page
 - [x] Command line interface that never overwrites files unless asked
-- [ ] Scan filters (grayscale, black and white, shadow removal)
-- [ ] Manual corners and a detection preview
+- [x] Scan filters (grayscale, black and white, shadow removal)
+- [x] Manual corners and a detection preview
 - [ ] Batch mode and multi-page PDF export
 - [ ] CI and v1.0.0 release
 
@@ -36,6 +36,35 @@ On macOS / Linux, create the environment with `python3 -m venv .venv` and use `.
 
 The default output is `<name>_scan.png` next to the photo.
 
+### Filters
+
+```powershell
+.\.venv\Scripts\flatscan.exe photo.jpg --filter bw
+```
+
+| `--filter` | Result |
+|------------|--------|
+| `color` (default) | the flattened page as photographed |
+| `clean` | colour, with shadows and uneven lighting removed |
+| `gray` | plain grayscale |
+| `bw` | shadows removed, then pure black and white |
+
+`clean` and `bw` are meant for text pages; large solid dark areas such as photos get washed out.
+
+### Preview and manual corners
+
+```powershell
+.\.venv\Scripts\flatscan.exe photo.jpg --preview outline.png
+```
+
+If the detected outline is wrong, or no page is found, give the four corners as `X,Y` pixel positions in any order:
+
+```powershell
+.\.venv\Scripts\flatscan.exe photo.jpg --corners "180,140" "760,190" "720,1010" "130,940"
+```
+
+Keep the quotes: PowerShell otherwise splits `180,140` into two arguments.
+
 For best results, photograph the page on a background darker than the paper with all four corners visible. Page proportions are estimated from the photographed edge lengths, so shooting from a steep angle can slightly stretch or squash the result.
 
 ## Tests
@@ -50,8 +79,9 @@ The tests draw synthetic photos, so the repository holds no image files.
 
 ```
 flatscan/
-  geometry.py   corner ordering and perspective warp
+  geometry.py   corner ordering and checks, preview drawing, perspective warp
   detect.py     page outline detection
+  filters.py    scan filters and shadow removal
   cli.py        image I/O and command line
 tests/          pytest suite with synthetic photos
 ```
