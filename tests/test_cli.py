@@ -79,3 +79,55 @@ def test_preview_follows_the_overwrite_rules(tmp_path):
     assert taken.read_bytes() == b"keep me"
     assert not output.exists()
     assert main([str(source), "-o", str(output), "--preview", str(source), "--force"]) == 1
+
+
+def make_photos(folder, count=3):
+    folder.mkdir()
+    for index in range(count):
+        write_image(folder / f"p{index}.png", photo())
+    return folder
+
+
+def test_folder_input_scans_every_photo_into_the_output_folder(tmp_path, capsys):
+    photos = make_photos(tmp_path / "in")
+    assert main([str(photos), "-o", str(tmp_path / "out")]) == 0
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == [
+        "p0_scan.png", "p1_scan.png", "p2_scan.png"
+    ]
+    assert "3 scanned, 0 failed" in capsys.readouterr().out
+
+
+def test_batch_keeps_going_after_a_bad_photo(tmp_path, capsys):
+    photos = make_photos(tmp_path / "in", 2)
+    (photos / "bad.png").write_text("junk")
+    assert main([str(photos), "-o", str(tmp_path / "out")]) == 1
+    assert len(list((tmp_path / "out").iterdir())) == 2
+    assert "2 scanned, 1 failed" in capsys.readouterr().out
+
+
+def test_pdf_collects_all_pages(tmp_path):
+    photos = make_photos(tmp_path / "in")
+    pdf = tmp_path / "all.pdf"
+    assert main([str(photos), "-o", str(tmp_path / "out"), "--pdf", str(pdf)]) == 0
+    assert b"/Count 3" in pdf.read_bytes()
+    assert main([str(photos), "-o", str(tmp_path / "out"), "-f", "--pdf", str(pdf)]) == 0
+
+
+def test_batch_rejects_corners_and_a_bad_pdf_name(tmp_path):
+    photos = make_photos(tmp_path / "in", 2)
+    corners = ["1,1", "9,1", "9,9", "1,9"]
+    assert main([str(photos), "--corners", *corners]) == 1
+    assert main([str(photos), "--pdf", str(tmp_path / "x.txt")]) == 1
+
+
+def test_empty_folder_is_an_error(tmp_path):
+    (tmp_path / "empty").mkdir()
+    assert main([str(tmp_path / "empty")]) == 1
+
+
+def test_rerunning_a_folder_ignores_earlier_scans(tmp_path, capsys):
+    photos = make_photos(tmp_path / "in", 2)
+    assert main([str(photos)]) == 0
+    capsys.readouterr()
+    assert main([str(photos), "-f"]) == 0
+    assert "2 scanned, 0 failed" in capsys.readouterr().out
