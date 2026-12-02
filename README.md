@@ -9,7 +9,7 @@ Turn a phone photo of a document into a flat, top-down scan, entirely offline. B
 - [x] Command line interface that never overwrites files unless asked
 - [x] Scan filters (grayscale, black and white, shadow removal)
 - [x] Manual corners and a detection preview
-- [ ] Batch mode and multi-page PDF export
+- [x] Batch mode (several photos or whole folders) and multi-page PDF export
 - [ ] CI and v1.0.0 release
 
 ## Tech stack
@@ -65,6 +65,16 @@ If the detected outline is wrong, or no page is found, give the four corners as 
 
 Keep the quotes: PowerShell otherwise splits `180,140` into two arguments.
 
+### Batch mode and PDF
+
+Pass several photos and/or folders. Folders are scanned in name order (files ending in `_scan` are skipped, so re-running is safe). With several photos, `-o` is an output folder, created if needed.
+
+```powershell
+.\.venv\Scriptslatscan.exe pages\ -o scans --filter bw --pdf scans\document.pdf
+```
+
+A bad photo is reported and skipped; the rest are still scanned and the exit code is 1. `--pdf` bundles every page that succeeded into one PDF (one page per photo, built without extra dependencies). `--corners` and `--preview` work with a single photo only.
+
 For best results, photograph the page on a background darker than the paper with all four corners visible. Page proportions are estimated from the photographed edge lengths, so shooting from a steep angle can slightly stretch or squash the result.
 
 ## Tests
@@ -82,7 +92,8 @@ flatscan/
   geometry.py   corner ordering and checks, preview drawing, perspective warp
   detect.py     page outline detection
   filters.py    scan filters and shadow removal
-  cli.py        image I/O and command line
+  pdf.py        minimal multi-page PDF writer
+  cli.py        image I/O, batch handling and command line
 tests/          pytest suite with synthetic photos
 ```
 
