@@ -1,5 +1,7 @@
 # flatscan
 
+[![CI](https://github.com/Dans-Vsa/flatscan/actions/workflows/ci.yml/badge.svg)](https://github.com/Dans-Vsa/flatscan/actions/workflows/ci.yml)
+
 Turn a phone photo of a document into a flat, top-down scan, entirely offline. Built with Python and OpenCV; no cloud service, model download or API key.
 
 ## Features
@@ -10,7 +12,7 @@ Turn a phone photo of a document into a flat, top-down scan, entirely offline. B
 - [x] Scan filters (grayscale, black and white, shadow removal)
 - [x] Manual corners and a detection preview
 - [x] Batch mode (several photos or whole folders) and multi-page PDF export
-- [ ] CI and v1.0.0 release
+- [x] CI on Linux and Windows, v1.0.0 release (see [CHANGELOG](CHANGELOG.md))
 
 ## Tech stack
 
@@ -34,7 +36,7 @@ On macOS / Linux, create the environment with `python3 -m venv .venv` and use `.
 .\.venv\Scripts\flatscan.exe photo.jpg -o page.png --force
 ```
 
-The default output is `<name>_scan.png` next to the photo.
+The default output is `<name>_scan.png` next to the photo. `flatscan --version` prints the installed version.
 
 ### Filters
 
@@ -70,10 +72,12 @@ Keep the quotes: PowerShell otherwise splits `180,140` into two arguments.
 Pass several photos and/or folders. Folders are scanned in name order (files ending in `_scan` are skipped, so re-running is safe). With several photos, `-o` is an output folder, created if needed.
 
 ```powershell
-.\.venv\Scriptslatscan.exe pages\ -o scans --filter bw --pdf scans\document.pdf
+.\.venv\Scripts\flatscan.exe pages\ -o scans --filter bw --pdf scans\document.pdf
 ```
 
 A bad photo is reported and skipped; the rest are still scanned and the exit code is 1. `--pdf` bundles every page that succeeded into one PDF (one page per photo, built without extra dependencies). `--corners` and `--preview` work with a single photo only.
+
+Auto-detected scans are trimmed by a few pixels on each side to remove background fringe.
 
 For best results, photograph the page on a background darker than the paper with all four corners visible. Page proportions are estimated from the photographed edge lengths, so shooting from a steep angle can slightly stretch or squash the result.
 
