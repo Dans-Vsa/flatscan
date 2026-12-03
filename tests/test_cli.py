@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from flatscan import __version__
 from flatscan.cli import main, read_image, write_image
 from synthetic import photo
 
@@ -131,3 +132,10 @@ def test_rerunning_a_folder_ignores_earlier_scans(tmp_path, capsys):
     capsys.readouterr()
     assert main([str(photos), "-f"]) == 0
     assert "2 scanned, 0 failed" in capsys.readouterr().out
+
+
+def test_version_flag(capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        main(["--version"])
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out.strip() == f"flatscan {__version__}"

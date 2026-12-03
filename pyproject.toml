@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "flatscan"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Turn a phone photo of a document into a flat, top-down scan with OpenCV."
 license = { text = "MIT" }
 requires-python = ">=3.10"
@@ -18,6 +18,9 @@ flatscan = "flatscan.cli:main"
 
 [tool.setuptools]
 packages = ["flatscan"]
+
+[tool.setuptools.dynamic]
+version = { attr = "flatscan.__version__" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
