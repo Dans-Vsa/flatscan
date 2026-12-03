@@ -7,7 +7,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .detect import find_document
+from . import __version__
+from .detect import find_document, trim_edges
 from .filters import FILTERS, apply_filter
 from .geometry import check_corners, draw_outline, warp
 from .pdf import write_pdf
@@ -87,7 +88,10 @@ def scan_one(source, output, args):
         raise ValueError(
             "no document found; use a darker background and show all 4 corners, or --corners"
         )
-    page = apply_filter(warp(image, corners), args.filter)
+    page = warp(image, corners)
+    if not args.corners:
+        page = trim_edges(page, image.shape[0])
+    page = apply_filter(page, args.filter)
     write_image(output, page)
     if args.preview:
         write_image(args.preview, draw_outline(image, corners))
@@ -100,6 +104,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="flatscan", description="Turn photos of documents into flat scans."
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("input", type=Path, nargs="+", help="photo(s) or folder(s) of photos")
     parser.add_argument(
         "-o",

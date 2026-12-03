@@ -1,5 +1,7 @@
 """Find the outline of a sheet of paper in a photo."""
 
+import math
+
 import cv2
 import numpy as np
 
@@ -15,6 +17,13 @@ def _binary_maps(gray):
     # Close (not dilate) bridges small gaps without pushing the outline into the background.
     yield cv2.morphologyEx(cv2.Canny(blurred, 50, 150), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
     yield cv2.threshold(blurred, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
+
+
+def trim_edges(page, photo_height):
+    """Cut the thin background fringe left around a page warped from detected corners."""
+    # Detected corners are only accurate to about one pixel of the downscaled work image.
+    margin = math.ceil(max(1.0, photo_height / WORK_HEIGHT)) + 1
+    return page[margin:-margin, margin:-margin]
 
 
 def find_document(image):
